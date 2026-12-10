@@ -97,8 +97,9 @@ public class NFServer implements Runnable {
 				Socket clientSocket = serverSocket.accept();
 				System.out.println(" [*] ¡Nueva conexión aceptada desde: " + clientSocket.getInetAddress() + "!");
 				
-				// Creamos un hilo nuevo para atender a este cliente pasando la instancia del servidor
+				// Creamos un hilo daemon para atender a este cliente pasando la instancia del servidor
 				NFServerThread workerThread = new NFServerThread(this, clientSocket);
+				workerThread.setDaemon(true);
 				workerThread.start();
 				
 			} catch (java.io.IOException e) {
@@ -112,6 +113,7 @@ public class NFServer implements Runnable {
 
 	public void startServer() {
 		serverBackgroundThread = new Thread(this);
+		serverBackgroundThread.setDaemon(true);
 		serverBackgroundThread.start();
 	}
 
@@ -128,24 +130,25 @@ public class NFServer implements Runnable {
 	/**
 	 * Método que atiende a un cliente conectado usando el tamaño de chunk de esta instancia.
 	 */
-	public void serveFilesToClient(Socket socket) {
-		serveFilesToClientInternal(socket, this.chunkSize);
+	public void serveClient(Socket socket) {
+		serveFilesToClient(socket, this.chunkSize);
 	}
 
 	/**
-	 * Método de compatibilidad estático.
+	 * Método de compatibilidad estático (usa tamaño de chunk por defecto/configurado).
 	 */
 	public static void serveFilesToClient(Socket socket) {
-		serveFilesToClientInternal(socket, defaultChunkSize);
+		serveFilesToClient(socket, defaultChunkSize);
 	}
 
-	private static void serveFilesToClientInternal(Socket socket, int configuredChunkSize) {
+	public static void serveFilesToClient(Socket socket, int configuredChunkSize) {
 		try (
 				DataInputStream dis = new DataInputStream(socket.getInputStream());
 				DataOutputStream dos = new DataOutputStream(socket.getOutputStream());
 			) {
 			PeerMessage request = PeerMessage.readMessageFromInputStream(dis);
-			System.out.println(" [*] Servidor recibe petición con Opcode: " + request.getOpcode());
+			System.out.println(" [*] Servidor recibe petición con Opcode: " + request.getOpcode()
+					+ " (" + PeerMessageOps.opcodeToOperation(request.getOpcode()) + ")");
 			
 			if (request.getOpcode() == PeerMessageOps.OPCODE_DOWNLOAD_REQ) {
 				String requestedHash = request.getHash();
@@ -155,12 +158,10 @@ public class NFServer implements Runnable {
 				FileInfo[] matches = FileInfo.lookupHashSubstring(files, requestedHash);
 
 				if (matches == null || matches.length == 0) {
-					// No existe
 					PeerMessage response = new PeerMessage(PeerMessageOps.OPCODE_ERR_NOT_FOUND);
 					response.writeMessageToOutputStream(dos);
 					
 				} else if (matches.length > 1) {
-					// Hay varios archivos que empiezan con esos mismos caracteres
 					PeerMessage response = new PeerMessage(PeerMessageOps.OPCODE_ERR_AMBIGUOUS_HASH);
 					response.writeMessageToOutputStream(dos);
 					

@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import es.um.redes.nanoFiles.tcp.client.NFConnector;
 import es.um.redes.nanoFiles.application.NanoFiles;
 import es.um.redes.nanoFiles.tcp.server.NFServer;
+import es.um.redes.nanoFiles.udp.server.NFDirectoryServer;
 import es.um.redes.nanoFiles.util.FileDigest;
 import es.um.redes.nanoFiles.util.FileNameUtil;
 import es.um.redes.nanoFiles.util.FileInfo;
@@ -40,6 +41,7 @@ public class NFControllerLogicP2P {
 			System.err.println("* El servidor de ficheros ya está en ejecución en el puerto " + fileServer.getPort());
 		} else {
 			try {
+				NanoFiles.db.refresh();
 				fileServer = new NFServer(chunkSizeKB);
 				if (fileServer.getPort() > 0) {
 					fileServer.startServer();
@@ -139,7 +141,7 @@ public class NFControllerLogicP2P {
 		} else {
 			InetSocketAddress peerAddress = dirLogic.lookupUserAddress(targetPeerNickname); 
 			if (peerAddress == null) {
-				System.err.println("* Error: No se ha encontrado la dirección del peer '" + targetPeerNickname + "'. ¿Le pediste la lista al directorio con 'peers'?");
+				System.err.println("* Error: No se ha encontrado la dirección del peer '" + targetPeerNickname + "'.");
 				return false;
 			}
 			InetSocketAddress[] serverList = new InetSocketAddress[] { peerAddress };
@@ -208,6 +210,7 @@ public class NFControllerLogicP2P {
 			Path safePath = FileNameUtil.chooseAvailableName(fullPath);
 			try {
 				Files.write(safePath, new byte[0]);
+				NanoFiles.db.refresh();
 				System.out.println(" [V] Fichero vacío descargado y creado: " + safePath.getFileName());
 				printDownloadSummary(fileName, totalSize, resolvedHash, serverAddressList,
 						new LinkedHashMap<InetSocketAddress, Long>(), new LinkedHashMap<InetSocketAddress, Integer>(), safePath.toString());
@@ -288,10 +291,11 @@ public class NFControllerLogicP2P {
 			return false;
 		}
 
-		// 4. Verificar integridad con hash completo SHA-256
+		// 4. Verificar integridad con hash completo SHA-1
 		String localHash = FileDigest.computeFileChecksumString(safePath.toString());
 		if (localHash.equalsIgnoreCase(resolvedHash)) {
 			System.out.println(" [V] ¡Verificación de integridad de hash OK! Checksum: " + localHash);
+			NanoFiles.db.refresh();
 		} else {
 			System.err.println(" [X] ¡Error de integridad de hash! Checksum local: " + localHash + ", esperado: " + resolvedHash + ". Borrando archivo corrupto.");
 			try {
@@ -314,9 +318,9 @@ public class NFControllerLogicP2P {
 		System.out.println("======================================================================");
 		System.out.println("Fichero descargado:    " + fileName);
 		System.out.println("Tamaño total:          " + totalSize + " bytes (" + String.format("%.2f", totalSize / 1024.0) + " KB)");
-		System.out.println("Hash SHA-256:          " + fileHash);
+		System.out.println("Hash (" + FileDigest.algorithm + "):          " + fileHash);
 		System.out.println("Ruta local:            " + savedPath);
-		System.out.println("Integridad SHA-256:    VERIFICADA (OK)");
+		System.out.println("Integridad:            VERIFICADA (OK)");
 		System.out.println("\nDetalle de acciones por servidor:");
 		for (InetSocketAddress s : servers) {
 			long bytes = bytesPerServer.getOrDefault(s, 0L);
@@ -353,7 +357,7 @@ public class NFControllerLogicP2P {
 		String needle = filenameSubstring.trim().toLowerCase();
 		System.out.println("\n* Buscando ficheros compartidos por otros que contengan: \"" + filenameSubstring + "\"...");
 
-		// Mapa agrupado por hash SHA-256 para diferenciar ficheros con mismo nombre pero distinto hash
+		// Mapa agrupado por hash para diferenciar ficheros con mismo nombre pero distinto hash
 		Map<String, WhoHasMatch> resultsByHash = new LinkedHashMap<>();
 
 		// 1. Consultar ficheros servidos directamente por el directorio
@@ -382,19 +386,17 @@ public class NFControllerLogicP2P {
 
 		// 2. Consultar la lista de peers registrados en el directorio
 		Map<String, InetSocketAddress> peerList = dirLogic.fetchPeerList();
-		int peersQueried = 0;
 		if (peerList != null && !peerList.isEmpty()) {
 			System.out.println("* Consultando ficheros compartidos por los peers registrados...");
 			for (Map.Entry<String, InetSocketAddress> entry : peerList.entrySet()) {
 				String peerNick = entry.getKey();
 				InetSocketAddress peerAddr = entry.getValue();
 
-				// Excluir nuestro propio peer ("ficheros compartidos por otros")
-				if (peerNick.equals(NanoFiles.peerNickname)) {
+				// Excluir nuestro propio peer solo si estamos registrados como servidor
+				if (dirLogic.isRegisteredAsServer() && peerNick.equals(NanoFiles.peerNickname)) {
 					continue;
 				}
 
-				peersQueried++;
 				try {
 					NFConnector conn = new NFConnector(peerAddr);
 					FileInfo[] files = conn.getPeerFileListData();

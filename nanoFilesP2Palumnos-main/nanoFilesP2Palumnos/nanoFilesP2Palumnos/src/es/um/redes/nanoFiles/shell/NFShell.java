@@ -57,6 +57,10 @@ public class NFShell {
 		do {
 			System.out.print(
 					"Do you want to use '" + defaultDirectory + "' as location of the directory server? (y/n): ");
+			if (!reader.hasNextLine()) {
+				directory = defaultDirectory;
+				break;
+			}
 			String input = reader.nextLine().trim().toLowerCase();
 			if (input.length() == 1) { // Verificar que la entrada es un solo carácter
 				response = input.charAt(0);
@@ -64,6 +68,10 @@ public class NFShell {
 					directory = defaultDirectory;
 				} else if (response == 'n') {
 					System.out.print("Enter the directory hostname/IP:");
+					if (!reader.hasNextLine()) {
+						directory = defaultDirectory;
+						break;
+					}
 					directory = reader.nextLine().trim().toLowerCase();
 				} else {
 					System.out.println("Invalid key! Please, answer 'y' or 'n'.");
@@ -81,6 +89,10 @@ public class NFShell {
 		while (true) {
 			System.out.print("(nanoFiles@" + NanoFiles.sharedDirname + ") ");
 			// obtenemos la línea tecleada por el usuario
+			if (!reader.hasNextLine()) {
+				command = NFCommands.COM_QUIT;
+				break;
+			}
 			String input = reader.nextLine();
 			StringTokenizer st = new StringTokenizer(input);
 			// si no hay ni comando entonces volvemos a empezar

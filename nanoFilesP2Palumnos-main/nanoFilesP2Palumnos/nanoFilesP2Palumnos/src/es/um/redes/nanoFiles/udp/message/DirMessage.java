@@ -1,8 +1,5 @@
 package es.um.redes.nanoFiles.udp.message;
 
-
-
-
 /**
  * Clase que modela los mensajes del protocolo de comunicación entre pares para
  * implementar el explorador de ficheros remoto (servidor de ficheros). Estos
@@ -22,11 +19,6 @@ public class DirMessage {
 	 * Nombre del campo que define el tipo de mensaje (primera línea)
 	 */
 	private static final String FIELDNAME_OPERATION = "operation";
-	/*
-	 * TODO: (Boletín MensajesASCII) Definir de manera simbólica los nombres de
-	 * todos los campos que pueden aparecer en los mensajes de este protocolo
-	 * (formato campo:valor)
-	 */
 	private static final String FIELDNAME_PROTOCOL_ID = "protocolid";
 	private static final String FIELDNAME_STATUS = "status";
 	private static final String FIELDNAME_NICKNAME = "nickname";
@@ -34,53 +26,33 @@ public class DirMessage {
 	private static final String FIELDNAME_FILELIST = "filelist";
 	private static final String FIELDNAME_PEERLIST = "peerlist";
 
-
 	/**
-	 * Tipo del mensaje, de entre los tipos definidos en PeerMessageOps.
+	 * Tipo del mensaje, de entre los tipos definidos en DirMessageOps.
 	 */
 	private String operation = DirMessageOps.OPERATION_INVALID;
 	/**
 	 * Identificador de protocolo usado, para comprobar compatibilidad del directorio.
 	 */
 	private String protocolId;
-	/*
-	 * TODO: (Boletín MensajesASCII) Crear un atributo correspondiente a cada uno de
-	 * los campos de los diferentes mensajes de este protocolo.
-	 */
-	
 	private String status;
 	private String nickname;
 	private int serverPort = -1; // -1 indica que no se ha establecido
 	private String fileList;
 	private String peerList;
 
-
 	public DirMessage(String op) {
 		this.operation = op;
 		this.nickname = null;
-		this.serverPort = 0;
+		this.serverPort = -1;
 		this.fileList = null;
 		this.peerList = null;
 	}
 
-	/*
-	 * TODO: (Boletín MensajesASCII) Crear diferentes constructores adecuados para
-	 * construir mensajes de diferentes tipos con sus correspondientes argumentos
-	 * (campos del mensaje)
-	 */
-
 	public DirMessage(String op, String status) {
-		this.operation = op;
+		this(op);
 		this.status = status;
 	}
 
-
-	/*
-	 * TODO: (Boletín MensajesASCII) Crear métodos getter y setter para obtener los
-	 * valores de los atributos de un mensaje. Se aconseja incluir código que
-	 * compruebe que no se modifica/obtiene el valor de un campo (atributo) que no
-	 * esté definido para el tipo de mensaje dado por "operation".
-	 */
 	public void setProtocolID(String protocolIdent) {
 		if (!operation.equals(DirMessageOps.OPERATION_PING)) {
 			throw new RuntimeException(
@@ -109,31 +81,24 @@ public class DirMessage {
 
 	/**
 	 * Método que convierte un mensaje codificado como una cadena de caracteres, a
-	 * un objeto de la clase PeerMessage, en el cual los atributos correspondientes
+	 * un objeto de la clase DirMessage, en el cual los atributos correspondientes
 	 * han sido establecidos con el valor de los campos del mensaje.
 	 * 
 	 * @param message El mensaje recibido por el socket, como cadena de caracteres
-	 * @return Un objeto PeerMessage que modela el mensaje recibido (tipo, valores,
-	 *         etc.)
+	 * @return Un objeto DirMessage que modela el mensaje recibido.
 	 */
 	public static DirMessage fromString(String message) {
-		/*
-		 * TODO: (Boletín MensajesASCII) Usar un bucle para parsear el mensaje línea a
-		 * línea, extrayendo para cada línea el nombre del campo y el valor, usando el
-		 * delimitador DELIMITER, y guardarlo en variables locales.
-		 */
-		DirMessage m = new DirMessage(DirMessageOps.OPERATION_INVALID);
-		// System.out.println("DirMessage read from socket:");
-		// System.out.println(message);
+		DirMessage m = null;
 		String[] lines = message.split(END_LINE + "");
-
-
 
 		for (String line : lines) {
 			if (line.trim().isEmpty()) {
 				continue;
 			}
 			int idx = line.indexOf(DELIMITER); // Posición del delimitador
+			if (idx < 0) {
+				continue;
+			}
 			String fieldName = line.substring(0, idx).toLowerCase(); // minúsculas
 			String value = line.substring(idx + 1).trim();
 
@@ -173,6 +138,9 @@ public class DirMessage {
 				System.exit(-1);
 			}
 		}
+		if (m == null) {
+			m = new DirMessage(DirMessageOps.OPERATION_INVALID);
+		}
 		return m;
 	}
 
@@ -184,14 +152,8 @@ public class DirMessage {
 	 * @return La cadena de caracteres con el mensaje a enviar por el socket.
 	 */
 	public String toString() {
-
 		StringBuffer sb = new StringBuffer();
-		sb.append(FIELDNAME_OPERATION + DELIMITER + operation + END_LINE); // Construimos el campo
-		/*
-		 * TODO: (Boletín MensajesASCII) En función de la operación del mensaje, crear
-		 * una cadena la operación y concatenar el resto de campos necesarios usando los
-		 * valores de los atributos del objeto.
-		 */
+		sb.append(FIELDNAME_OPERATION + DELIMITER + operation + END_LINE);
 		if (protocolId != null) {
 			sb.append(FIELDNAME_PROTOCOL_ID + DELIMITER + protocolId + END_LINE);
 		}
@@ -230,5 +192,4 @@ public class DirMessage {
 		m.setServerPort(serverPort);
 		return m;
 	}
-
 }

@@ -6,6 +6,7 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.LinkedHashMap;
 
@@ -111,8 +112,8 @@ public class DirectoryConnector {
 				attempts++;
 				System.err.println("Timeout, reintentando... (" + attempts + "/" + MAX_NUMBER_OF_ATTEMPTS + ")");
 			} catch (IOException e) {
-				System.err.println("Error de E/S: " + e.getMessage());
-				System.exit(-1);
+				System.err.println("Error de E/S en socket UDP: " + e.getMessage());
+				return null;
 			}
 		}
 
@@ -134,11 +135,11 @@ public class DirectoryConnector {
 	 */
 	public boolean testSendAndReceive() {
 		boolean success = false;
-		byte[] requestData = "ping".getBytes();
+		byte[] requestData = "ping".getBytes(StandardCharsets.UTF_8);
 		byte[] responseData = sendAndReceiveDatagrams(requestData);
 	    
 		if (responseData != null) {
-			String responseStr = new String(responseData);
+			String responseStr = new String(responseData, StandardCharsets.UTF_8);
 			if (responseStr.startsWith("pingok")) {
 				success = true;
 			}
@@ -158,11 +159,11 @@ public class DirectoryConnector {
 	public boolean pingDirectoryRaw() {
 		boolean success = false;
 		String requestStr = "ping&" + NanoFiles.PROTOCOL_ID;
-		byte[] requestData = requestStr.getBytes();
+		byte[] requestData = requestStr.getBytes(StandardCharsets.UTF_8);
 		byte[] responseData = sendAndReceiveDatagrams(requestData);
 	    
 		if (responseData != null) {
-			String responseStr = new String(responseData);
+			String responseStr = new String(responseData, StandardCharsets.UTF_8);
 			if (responseStr.equals("welcome")) {
 				System.out.println("* Éxito: El directorio está activo y es compatible.");
 				success = true;
@@ -185,11 +186,11 @@ public class DirectoryConnector {
 		DirMessage request = new DirMessage(DirMessageOps.OPERATION_PING);
 		request.setProtocolID(NanoFiles.PROTOCOL_ID);
 
-		byte[] requestData = request.toString().getBytes();
+		byte[] requestData = request.toString().getBytes(StandardCharsets.UTF_8);
 		byte[] responseData = sendAndReceiveDatagrams(requestData);
 
 		if (responseData != null) {
-			String responseStr = new String(responseData);
+			String responseStr = new String(responseData, StandardCharsets.UTF_8);
 			DirMessage response = DirMessage.fromString(responseStr);
 
 			if (response.getStatus() != null && response.getStatus().equals("welcome")) {
@@ -200,7 +201,7 @@ public class DirectoryConnector {
 	}
 
 	private byte[] buildAndSendAndReceive(DirMessage request) {
-		byte[] requestData = request.toString().getBytes();
+		byte[] requestData = request.toString().getBytes(StandardCharsets.UTF_8);
 		return sendAndReceiveDatagrams(requestData);
 	}
 
@@ -215,11 +216,17 @@ public class DirectoryConnector {
 		byte[] responseBytes = buildAndSendAndReceive(request);
 
 		if (responseBytes != null) {
-			String responseString = new String(responseBytes);
+			String responseString = new String(responseBytes, StandardCharsets.UTF_8);
 			DirMessage responseMessage = DirMessage.fromString(responseString);
 
 			if (responseMessage.getOperation().equals(DirMessageOps.OPERATION_REGISTER_SERVER_OK)) {
-				System.out.println(" [*] Servidor registrado correctamente en el directorio.");
+				String assignedNick = responseMessage.getNickname();
+				if (assignedNick != null && !assignedNick.isEmpty() && !assignedNick.equals(NanoFiles.peerNickname)) {
+					System.out.println(" [!] Nickname '" + NanoFiles.peerNickname
+							+ "' ya estaba en uso. El directorio asignó: '" + assignedNick + "'");
+					NanoFiles.peerNickname = assignedNick;
+				}
+				System.out.println(" [*] Servidor registrado correctamente en el directorio como '" + NanoFiles.peerNickname + "'.");
 				success = true;
 			} else {
 				System.err.println(" [X] Error registrando el servidor en el directorio.");
@@ -241,7 +248,7 @@ public class DirectoryConnector {
 		byte[] responseBytes = buildAndSendAndReceive(request);
 
 		if (responseBytes != null) {
-			String responseString = new String(responseBytes);
+			String responseString = new String(responseBytes, StandardCharsets.UTF_8);
 			DirMessage responseMessage = DirMessage.fromString(responseString);
 
 			if (responseMessage.getOperation().equals(DirMessageOps.OPERATION_FILELIST_OK)) {
@@ -273,7 +280,7 @@ public class DirectoryConnector {
 		byte[] responseBytes = buildAndSendAndReceive(request);
 
 		if (responseBytes != null) {
-			String responseString = new String(responseBytes);
+			String responseString = new String(responseBytes, StandardCharsets.UTF_8);
 			DirMessage responseMessage = DirMessage.fromString(responseString);
 
 			if (responseMessage.getOperation().equals(DirMessageOps.OPERATION_PEERLIST_OK)) {
@@ -300,7 +307,7 @@ public class DirectoryConnector {
 		return peers;
 	}
 
-	public Map<String, InetSocketAddress[]> searchFilesByHash(String hashSubstring) {
+	public Map<String, InetSocketAddress[]> searchFilesByHash(String hashSubstring, boolean skipSelf) {
 		Map<String, InetSocketAddress[]> results = new LinkedHashMap<String, InetSocketAddress[]>();
 
 		Map<String, InetSocketAddress> peerList = getPeerList();
@@ -313,8 +320,8 @@ public class DirectoryConnector {
 			String peerName = entry.getKey();
 			InetSocketAddress peerAddr = entry.getValue();
 
-			// Evitar conectarnos a nosotros mismos
-			if (peerName.equals(NanoFiles.peerNickname)) {
+			// Evitar conectarnos a nosotros mismos solo si este peer está registrado
+			if (skipSelf && peerName.equals(NanoFiles.peerNickname)) {
 				continue;
 			}
 
@@ -344,6 +351,10 @@ public class DirectoryConnector {
 		return results;
 	}
 
+	public Map<String, InetSocketAddress[]> searchFilesByHash(String hashSubstring) {
+		return searchFilesByHash(hashSubstring, true);
+	}
+
 	public DownloadedFile downloadFileFromDirectory(String hashSubstring) {
 		byte[] fileData = null;
 		String filename = null;
@@ -365,7 +376,7 @@ public class DirectoryConnector {
 		byte[] responseBytes = buildAndSendAndReceive(request);
 
 		if (responseBytes != null) {
-			String responseString = new String(responseBytes);
+			String responseString = new String(responseBytes, StandardCharsets.UTF_8);
 			DirMessage responseMessage = DirMessage.fromString(responseString);
 
 			if (responseMessage.getOperation().equals(DirMessageOps.OPERATION_UNREGISTER_SERVER_OK)) {

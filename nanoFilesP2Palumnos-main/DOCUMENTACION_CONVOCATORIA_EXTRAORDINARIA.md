@@ -1,7 +1,7 @@
 # Documentación de la Funcionalidad Ampliada (Convocatoria III / Extraordinaria)
 ## Asignatura: Redes de Comunicación - Proyecto NanoFilesP2P
 
-Este documento detalla la comprobación, diseño, implementación y manual de uso de los cuatro requisitos mínimos obligatorios ampliados para la convocatoria actual:
+Este documento detalla la comprobación, diseño, implementación y manual de uso de los cuatro requisitos mínimos obligatorios ampliados para la convocatoria actual, así como las correcciones de conformidad realizadas respecto a los boletines 1 al 8:
 
 ---
 
@@ -18,7 +18,7 @@ Este documento detalla la comprobación, diseño, implementación y manual de us
 ### Requisito 1: Comando `quit` da de baja los peers registrados en el directorio
 
 #### Descripción y Objetivo
-En versiones anteriores, al cerrar o finalizar un nodo (`peer`), este permanecía indefinidamente en la lista de servidores registrados (`registeredPeers`) del servidor de directorio. Como consecuencia, otros peers intentaban conectarse a nodos inexistentes (fantasmas). Con este requisito, la orden `quit` garantiza que el peer detiene su servidor local y solicita al directorio su baja inmediata.
+En versiones anteriores, al cerrar o finalizar un nodo (`peer`), este permanecía indefinidamente en la lista de servidores registrados (`registeredPeers`) del servidor de directorio. Como consecuencia, otros peers intentaban conectarse a nodos inexistentes (fantasmas). Con este requisito, la orden `quit` garantiza que el peer detiene su servidor local, solicita al directorio su baja inmediata y finaliza la ejecución del programa inmediatamente sin quedar bloqueado por hilos secundarios activos.
 
 #### Implementación Técnica
 1. **Detección de estado registrado (`NFControllerLogicDir`)**:
@@ -28,10 +28,12 @@ En versiones anteriores, al cerrar o finalizar un nodo (`peer`), este permanecí
 2. **Lógica de salida en `NFController.java` (`COM_QUIT`)**:
    - Si el servidor local está activo (`controllerPeer.serving()`), se detiene con `controllerPeer.stopFileServer(controllerDir)`.
    - Si el peer estaba registrado en el directorio (`controllerDir.isRegisteredAsServer()`), se envía el mensaje `OPERATION_UNREGISTER_SERVER` al directorio mediante `controllerDir.unregisterFileServer()`.
-3. **Gancho de apagado robusto (`ShutdownHook`)**:
+3. **Finalización inmediata con hilos `daemon` (`NFServer`)**:
+   - Tanto el hilo principal de escucha (`serverBackgroundThread`) como los hilos trabajadores (`NFServerThread`) se marcan con `setDaemon(true)` para que la JVM termine de inmediato tras `quit`, incluso si había transferencias en curso.
+4. **Gancho de apagado robusto (`ShutdownHook`)**:
    - En el constructor de `NFController`, se añade `Runtime.getRuntime().addShutdownHook(...)` para interceptar salidas inesperadas (p. ej. `Ctrl+C` o cierre de terminal), ejecutando automáticamente la baja en el directorio.
-4. **Tratamiento en el Directorio (`NFDirectoryServer.java`)**:
-   - Al recibir `OPERATION_UNREGISTER_SERVER`, el directorio elimina la entrada de `registeredPeers` por nickname, o por dirección IP/puerto del cliente como mecanismo de respaldo. Responde con `OPERATION_UNREGISTER_SERVER_OK`.
+5. **Tratamiento en el Directorio (`NFDirectoryServer.java`)**:
+   - Al recibir `OPERATION_UNREGISTER_SERVER`, el directorio elimina de `registeredPeers` la entrada exacta del `nickname` recibido y responde de forma idempotente con `OPERATION_UNREGISTER_SERVER_OK` (evitando errores ante retransmisiones UDP por pérdida de ACK y sin riesgo de borrar otros peers locales en `127.0.0.1`).
 
 ---
 
@@ -46,7 +48,7 @@ Permite descargar un fichero identificado por subcadena de hash consultando a to
    - Si la búsqueda es ambigua (múltiples hashes distintos coinciden con la subcadena), se avisa al usuario listando los hashes coincidentes.
    - Con el hash completo unívoco obtenido, se invoca a `downloadFileFromServersSequential(serverList, targetHashSubstring, fullHash)`.
 2. **Descarga secuencial por fragmentos (`downloadFileFromServersSequential`)**:
-   - Se realiza una primera conexión a un servidor para consultar los metadatos (nombre del fichero original, tamaño total en bytes `totalSize` y hash SHA-256).
+   - Se realiza una primera conexión a un servidor para consultar los metadatos (nombre del fichero original, tamaño total en bytes `totalSize` y hash `SHA-1`).
    - Se inicializa el búfer de recepción en memoria `byte[] fileBuffer` con tamaño exacto `totalSize`.
    - Se mantiene un índice de desplazamiento (`currentOffset`) y un puntero de rotación de servidores (`serverIndex`).
    - En cada iteración:
@@ -57,13 +59,13 @@ Permite descargar un fichero identificado por subcadena de hash consultando a to
      5. Se avanza el offset: `currentOffset += data.length`.
      6. Se rota al siguiente servidor para el siguiente fragmento: `serverIndex = (serverIndex + 1) % numServers`.
      7. En caso de fallo de red de un servidor, el sistema prueba automáticamente los demás servidores alternativos para el mismo fragmento antes de fallar.
-3. **Escritura segura y verificación de integridad**:
+3. **Escritura segura, actualización de base de datos y verificación de integridad**:
    - Se guarda el fichero en el directorio local compartido utilizando `FileNameUtil.chooseAvailableName(...)` para evitar sobreescribir ficheros locales.
-   - Se calcula el checksum SHA-256 local (`FileDigest.computeFileChecksumString`) y se compara con el hash esperado. Si no coincide, se elimina el fichero corrupto.
+   - Se calcula el checksum `SHA-1` local (`FileDigest.computeFileChecksumString`) y se compara con el hash esperado. Si no coincide, se elimina el fichero corrupto; si coincide, se actualiza `NanoFiles.db.refresh()`.
 4. **Resumen de acciones obligatorio**:
    - Se imprime por consola una tabla estructurada con:
      - Nombre del fichero descargado y tamaño total (bytes y KB).
-     - Hash SHA-256 verificado.
+     - Hash `SHA-1` verificado.
      - Ruta local donde se ha guardado el fichero.
      - Desglose por cada servidor: IP:puerto, bytes descargados, número de fragmentos y porcentaje del total.
 
@@ -94,7 +96,7 @@ Cada servidor de ficheros puede definir el tamaño en kilobytes (KB) de los frag
 #### Descripción y Objetivo
 Permite buscar ficheros compartidos por otros nodos y por el directorio a partir de una subcadena del nombre del fichero. La consulta muestra:
 - Nombre y tamaño del fichero.
-- Hash SHA-256 de cada fichero coincidente.
+- Hash `SHA-1` de cada fichero coincidente.
 - Lista de nodos que lo comparten (incluyendo el directorio en caso de servirlo).
 - **Detección explícita de colisiones de nombre con distinto hash**: Si dos o más nodos comparten un fichero con el mismo nombre pero diferente contenido (distinto hash), el sistema los trata y muestra como entradas independientes y añade un aviso específico al usuario.
 
@@ -105,12 +107,12 @@ Permite buscar ficheros compartidos por otros nodos y por el directorio a partir
    - Requiere exactamente 1 argumento: `<filename_substring>`.
    - Solo permitido tras hacer `ping` al directorio (`currentState != OFFLINE`).
 2. **Estructura de agrupación (`WhoHasMatch`)**:
-   - Los resultados se indexan en un `Map<String, WhoHasMatch>` usando como **clave el hash SHA-256**.
+   - Los resultados se indexan en un `Map<String, WhoHasMatch>` usando como **clave el hash `SHA-1`**.
    - Cada `WhoHasMatch` contiene el hash, el conjunto de nombres asociados (`Set<String> fileNames`), el tamaño y la lista de fuentes (`List<String> sharers`).
    - De esta forma, si dos ficheros tienen el mismo nombre pero diferente hash, constituyen dos entradas separadas e identificables unívocamente.
 3. **Recolección de datos (`whoHas` en `NFControllerLogicP2P`)**:
-   - **Directorio**: Invoca `dirLogic.fetchFileList()`. Para cada fichero cuyo nombre contenga la subcadena, se añade a la entrada correspondiente a su hash y se registra como fuente `"Directorio @ <ip:puerto>"`.
-   - **Peers**: Invoca `dirLogic.fetchPeerList()`. Para cada peer registrado (excluyendo el nodo local):
+   - **Directorio**: Invoca `dirLogic.fetchFileList()`. Para cada fichero cuyo nombre contenga la subcadena, se añade a la entrada correspondiente a su hash y se registra como fuente `"Directorio @ <ip>:<puerto>"`.
+   - **Peers**: Invoca `dirLogic.fetchPeerList()`. Para cada peer registrado (excluyendo el nodo local únicamente si está registrado como servidor en el directorio):
      - Se conecta vía TCP usando `NFConnector`.
      - Solicita la lista de ficheros con `getPeerFileListData()`.
      - Para cada fichero coincidente, se añade al mapa por hash y se registra como fuente `"<nickname> @ <ip:puerto>"`.
@@ -127,15 +129,18 @@ Permite buscar ficheros compartidos por otros nodos y por el directorio a partir
 |---|---|---|
 | `NFCommands.java` | `.../shell/NFCommands.java` | Añadido `COM_WHOHAS = 15`, `"whohas"`, ayudas de comandos actualizadas (`serve [N]`, `peerdl *`, `whohas`, `quit`). |
 | `NFShell.java` | `.../shell/NFShell.java` | Soporte de argumentos para `serve [N]` y `whohas <substr>`. Validación de parámetros. |
-| `NFController.java` | `.../logic/NFController.java` | Manejo de `COM_WHOHAS`, `COM_SERVE` con argumento de chunk, `COM_QUIT` con baja obligatoria y `ShutdownHook`. |
+| `NFController.java` | `.../logic/NFController.java` | Manejo de `COM_WHOHAS`, `COM_SERVE` con argumento de chunk, `COM_QUIT` con baja obligatoria y `ShutdownHook`, soporte de `testModeTCP` y refresco de `db` en `myfiles`. |
 | `NFControllerLogicDir.java` | `.../logic/NFControllerLogicDir.java` | Control de estado `isRegisteredAsServer()`, métodos `fetchFileList()` y `getDirectoryAddress()`. |
-| `NFControllerLogicP2P.java` | `.../logic/NFControllerLogicP2P.java` | Implementación de `whoHas(...)`, descarga secuencial `downloadFileFromServersSequential(...)` con resumen de acciones, y soporte de chunk N en `startFileServer`. |
+| `NFControllerLogicP2P.java` | `.../logic/NFControllerLogicP2P.java` | Implementación de `whoHas(...)`, descarga secuencial `downloadFileFromServersSequential(...)` con resumen de acciones, verificación `SHA-1` y soporte de chunk `N` en `startFileServer`. |
 | `NFConnector.java` | `.../tcp/client/NFConnector.java` | Gestión de descargas de chunks con `downloadFileChunk`, obtención estructurada de listas con `getPeerFileListData()`. |
 | `PeerMessage.java` | `.../tcp/message/PeerMessage.java` | Gestión segura de campos binarios (`hash`, `name`, `chunkOffset`, `chunkSize`, `totalFileSize`). |
-| `NFServer.java` | `.../tcp/server/NFServer.java` | Tamaño de chunk variable en constructor `NFServer(int chunkSizeKB)`, fraccionamiento estricto a `N` KB en `serveFilesToClient`. |
+| `PeerMessageOps.java` | `.../tcp/message/PeerMessageOps.java` | Registro de todos los opcodes en `_valid_opcodes` y `_valid_operations_str`. |
+| `NFServer.java` | `.../tcp/server/NFServer.java` | Tamaño de chunk variable en constructor `NFServer(int chunkSizeKB)`, fraccionamiento estricto a `N` KB en `serveFilesToClient`, hilos `daemon`. |
 | `NFServerThread.java` | `.../tcp/server/NFServerThread.java` | Asociación del hilo con la instancia de `NFServer` para heredar su tamaño de chunk configurado. |
-| `NFDirectoryServer.java` | `.../udp/server/NFDirectoryServer.java` | Baja de servidores en `OPERATION_UNREGISTER_SERVER` con eliminación en `registeredPeers` y fallback por IP. |
-| `DirectoryConnector.java` | `.../udp/client/DirectoryConnector.java` | Mensaje de baja `unregisterFileServer`, obtención de dirección del directorio. |
+| `NFDirectoryServer.java` | `.../udp/server/NFDirectoryServer.java` | Uso de `receiveDatagram()` en `run()` para soportar `-loss`, resolución de colisión de nickname en `register_server`, baja idempotente en `unregister_server` y UTF-8 explícito. |
+| `DirectoryConnector.java` | `.../udp/client/DirectoryConnector.java` | Sincronización de nickname ante colisión en registro, soporte de `unregisterFileServer`, UTF-8 explícito. |
+| `DirMessage.java` | `.../udp/message/DirMessage.java` | Corrección de `assert (m == null)` en `fromString` e inicialización correcta de `serverPort = -1`. |
+| `FileDatabase.java` | `.../util/FileDatabase.java` | Método `refresh()` sincronizado para reflejar ficheros recién descargados. |
 
 ---
 
@@ -161,7 +166,7 @@ Permite buscar ficheros compartidos por otros nodos y por el directorio a partir
    ```
    quit
    ```
-   *Resultado esperado*: Muestra mensaje de confirmación de desregistro en el directorio.
+   *Resultado esperado*: Muestra mensaje de confirmación de desregistro en el directorio y termina inmediatamente.
 5. En Peer B, volver a ejecutar:
    ```
    peers
@@ -182,7 +187,7 @@ Permite buscar ficheros compartidos por otros nodos y por el directorio a partir
 ---
 
 #### Prueba 3: Descarga secuencial con `peerdl *` y resumen de acciones
-1. Configurar dos peers (Peer A con `serve 4` y Peer B con `serve 8`), ambos compartiendo un mismo fichero (p. ej. `fichero1.txt`).
+1. Configurar dos peers (Peer A con `serve 4` y Peer B con `serve 8`), ambos compartiendo un mismo fichero.
 2. En Peer C, ejecutar:
    ```
    ping
@@ -197,13 +202,13 @@ Permite buscar ficheros compartidos por otros nodos y por el directorio a partir
      ======================================================================
      Fichero descargado:    fichero1.txt
      Tamaño total:          ... bytes (... KB)
-     Hash SHA-256:          ...
-     Ruta local:            nf-descargas/fichero1.txt
-     Integridad SHA-256:    VERIFICADA (OK)
+     Hash (SHA-1):          ...
+     Ruta local:            nf-shared/fichero1.txt
+     Integridad:            VERIFICADA (OK)
 
      Detalle de acciones por servidor:
-      - Servidor 127.0.0.1:10000: ... bytes en ... fragmento(s)
-      - Servidor 127.0.0.1:10001: ... bytes en ... fragmento(s)
+      - Servidor /127.0.0.1:10000: ... bytes en ... fragmento(s)  ( ...%)
+      - Servidor /127.0.0.1:10001: ... bytes en ... fragmento(s)  ( ...%)
      ======================================================================
      ```
 
@@ -220,7 +225,7 @@ Permite buscar ficheros compartidos por otros nodos y por el directorio a partir
    whohas test
    ```
 3. *Resultado esperado*:
-   - Muestra 2 entradas separadas para `test.txt` (una para cada hash SHA-256 distinto).
+   - Muestra 2 entradas separadas para `test.txt` (una para cada hash `SHA-1` distinto).
    - La primera entrada muestra que es compartida por el Directorio y por Peer A.
    - La segunda entrada muestra el aviso:
      `AVISO: Existe más de un fichero con este nombre y distinto hash.`

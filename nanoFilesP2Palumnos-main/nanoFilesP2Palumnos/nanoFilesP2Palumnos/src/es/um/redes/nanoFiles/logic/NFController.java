@@ -76,9 +76,7 @@ public class NFController {
 	}
 
 	/**
-	 * Método que procesa los comandos introducidos por un usuario. Se encarga
-	 * principalmente de invocar los métodos adecuados de NFControllerLogicDir y
-	 * NFControllerLogicP2P según el comando.
+	 * Método que procesa los comandos introducidos por un usuario.
 	 */
 	public void testCommunication() {
 		assert (NanoFiles.testModeUDP);
@@ -90,9 +88,7 @@ public class NFController {
 	}
 
 	/**
-	 * Método que procesa los comandos introducidos por un usuario. Se encarga
-	 * principalmente de invocar los métodos adecuados de NFControllerLogicDir y
-	 * NFControllerLogicP2P según el comando.
+	 * Método que procesa los comandos introducidos por un usuario.
 	 */
 	public void processCommand() {
 
@@ -124,8 +120,12 @@ public class NFController {
 			commandSucceeded = controllerPeer.listPeerFiles(peerAddr);
 			break;
 		case NFCommands.COM_DOWNLOAD_PEER:
-			commandSucceeded = controllerPeer.downloadFromPeers(controllerDir, targetPeerNickname,
-					targetHashSubstring);
+			if (NanoFiles.testModeTCP) {
+				controllerPeer.testTCPClient();
+			} else {
+				commandSucceeded = controllerPeer.downloadFromPeers(controllerDir, targetPeerNickname,
+						targetHashSubstring);
+			}
 			break;
 		case NFCommands.COM_SERVE:
 			if (NanoFiles.testModeTCP) {
@@ -146,7 +146,7 @@ public class NFController {
 			if (controllerPeer.serving()) {
 				controllerPeer.stopFileServer(controllerDir);
 			}
-			// Dar de baja a los peers registrados en el directorio
+			// Dar de baja al peer registrado en el directorio
 			if (controllerDir.isRegisteredAsServer()) {
 				commandSucceeded = controllerDir.unregisterFileServer();
 			} else {
@@ -191,11 +191,18 @@ public class NFController {
 				commandAllowed = false;
 			}
 			break;
+		case NFCommands.COM_SERVE:
+		case NFCommands.COM_DOWNLOAD_PEER:
+			if (NanoFiles.testModeTCP) {
+				commandAllowed = true;
+			} else if (currentState == OFFLINE) {
+				System.err.println("* You must ping the directory first before running this command.");
+				commandAllowed = false;
+			}
+			break;
 		case NFCommands.COM_FILELIST_DIR:
 		case NFCommands.COM_PEERLIST:
 		case NFCommands.COM_FILELIST_PEER:
-		case NFCommands.COM_DOWNLOAD_PEER:
-		case NFCommands.COM_SERVE:
 		case NFCommands.COM_DOWNLOAD_DIR:
 		case NFCommands.COM_WHOHAS:
 			if (currentState == OFFLINE) {
@@ -229,6 +236,7 @@ public class NFController {
 	}
 
 	private void showMyLocalFiles() {
+		NanoFiles.db.refresh();
 		System.out.println("List of files in local folder:");
 		FileInfo.printToSysout(NanoFiles.db.getFiles());
 	}

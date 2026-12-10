@@ -6,21 +6,21 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.net.SocketException;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.ArrayList;
 
 import es.um.redes.nanoFiles.application.NanoFiles;
 import es.um.redes.nanoFiles.udp.message.DirMessage;
 import es.um.redes.nanoFiles.udp.message.DirMessageOps;
 import es.um.redes.nanoFiles.util.FileInfo;
+import es.um.redes.nanoFiles.util.NickGenerator;
 
 public class NFDirectoryServer {
 	/**
 	 * Número de puerto UDP en el que escucha el directorio
 	 */
 	public static final int DIRECTORY_PORT = 6868;
-	private static final double MESSAGE_PROBABILITY = 15;
 	/**
 	 * Socket de comunicación UDP con el cliente UDP (DirectoryConnector)
 	 */
@@ -101,7 +101,7 @@ public class NFDirectoryServer {
 	}
 
 	private void sendResponseTestMode(DatagramPacket pkt) throws IOException {
-		String messageFromClient = new String(pkt.getData(), 0, pkt.getLength());
+		String messageFromClient = new String(pkt.getData(), 0, pkt.getLength(), StandardCharsets.UTF_8);
 		System.out.println("Data received: " + messageFromClient);
 		
 		String responseStr = "invalid";
@@ -117,33 +117,23 @@ public class NFDirectoryServer {
 			}
 		}
 		
-		byte[] responseData = responseStr.getBytes();
+		byte[] responseData = responseStr.getBytes(StandardCharsets.UTF_8);
 		DatagramPacket responsePkt = new DatagramPacket(responseData, responseData.length, pkt.getSocketAddress());
 		socket.send(responsePkt);
 	}
 
 	public void run() throws IOException {
-		byte[] receptionBuffer = new byte[DirMessage.PACKET_MAX_SIZE];
-		DatagramPacket requestPacket = new DatagramPacket(receptionBuffer, receptionBuffer.length);
-
-		System.out.println("Directory starting...");
+		System.out.println("Directory starting on UDP port " + DIRECTORY_PORT + "...");
 
 		while (true) {
 			System.out.println("Waiting for requests...");
-			socket.receive(requestPacket);
-
-			double randomValue = Math.random();
-			if (randomValue >= MESSAGE_PROBABILITY) {
-				System.out.println("Message dropped due to simulated packet loss.");
-				continue;
-			}
-
+			DatagramPacket requestPacket = receiveDatagram();
 			sendResponse(requestPacket);
 		}
 	}
 
 	private void sendResponse(DatagramPacket pkt) throws IOException {
-		String messageFromClient = new String(pkt.getData(), 0, pkt.getLength());
+		String messageFromClient = new String(pkt.getData(), 0, pkt.getLength(), StandardCharsets.UTF_8);
 		System.out.println("Data received:\n" + messageFromClient);
 		DirMessage request = DirMessage.fromString(messageFromClient);
 		InetSocketAddress clientAddr = (InetSocketAddress) pkt.getSocketAddress();
@@ -178,10 +168,21 @@ public class NFDirectoryServer {
 		case DirMessageOps.OPERATION_REGISTER_SERVER:
 			String serverNick = request.getNickname();
 			int serverPort = request.getServerPort();
-			if (serverNick != null && serverPort > 0) {
+			if (serverNick != null && !serverNick.isEmpty() && serverPort > 0) {
 				InetSocketAddress serverAddr = new InetSocketAddress(clientAddr.getAddress(), serverPort);
+				// Resolver colisión de nickname si ya hay otro servidor registrado con el mismo nombre
+				InetSocketAddress existing = registeredPeers.get(serverNick);
+				if (existing != null && !existing.equals(serverAddr)) {
+					String assignedNick = serverNick;
+					while (registeredPeers.containsKey(assignedNick)) {
+						assignedNick = NickGenerator.variantWithDigit(assignedNick);
+					}
+					System.out.println("Nickname collision for '" + serverNick + "', assigned '" + assignedNick + "'");
+					serverNick = assignedNick;
+				}
 				registeredPeers.put(serverNick, serverAddr);
 				response = DirMessage.build(DirMessageOps.OPERATION_REGISTER_SERVER_OK);
+				response.setNickname(serverNick);
 				System.out.println("Registered server for " + serverNick + " at " + serverAddr);
 			} else {
 				response = DirMessage.build(DirMessageOps.OPERATION_ERROR);
@@ -190,24 +191,14 @@ public class NFDirectoryServer {
 
 		case DirMessageOps.OPERATION_UNREGISTER_SERVER:
 			String nickToRemove = request.getNickname();
-			boolean removed = false;
-			if (nickToRemove != null && registeredPeers.containsKey(nickToRemove)) {
-				registeredPeers.remove(nickToRemove);
-				removed = true;
-			} else {
-				// Fallback: buscar por dirección IP del cliente si el nickname no coincide
-				for (Map.Entry<String, InetSocketAddress> entry : new ArrayList<>(registeredPeers.entrySet())) {
-					if (entry.getValue().getAddress().equals(clientAddr.getAddress())) {
-						registeredPeers.remove(entry.getKey());
-						removed = true;
-						nickToRemove = entry.getKey();
-						break;
-					}
-				}
-			}
-			if (removed) {
+			if (nickToRemove != null && !nickToRemove.isEmpty()) {
+				InetSocketAddress removedAddr = registeredPeers.remove(nickToRemove);
 				response = DirMessage.build(DirMessageOps.OPERATION_UNREGISTER_SERVER_OK);
-				System.out.println("Unregistered server: " + nickToRemove);
+				if (removedAddr != null) {
+					System.out.println("Unregistered server: " + nickToRemove + " (" + removedAddr + ")");
+				} else {
+					System.out.println("Unregister request for already absent/unregistered peer: " + nickToRemove);
+				}
 			} else {
 				response = DirMessage.build(DirMessageOps.OPERATION_ERROR);
 			}
@@ -252,10 +243,10 @@ public class NFDirectoryServer {
 
 		if (response != null) {
 			String responseString = response.toString();
-			byte[] responseData = responseString.getBytes();
+			byte[] responseData = responseString.getBytes(StandardCharsets.UTF_8);
 			DatagramPacket responsePacket = new DatagramPacket(responseData, responseData.length, clientAddr);
 			socket.send(responsePacket);
-			System.out.println("Response sent to " + clientAddr);
+			System.out.println("Response sent (" + response.getOperation() + ") to " + clientAddr);
 		}
 	}
 }

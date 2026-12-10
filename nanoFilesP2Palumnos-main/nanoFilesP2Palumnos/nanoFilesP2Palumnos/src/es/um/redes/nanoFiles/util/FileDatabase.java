@@ -11,9 +11,11 @@ import java.util.Map;
 
 public class FileDatabase {
 
+	private String sharedFolder;
 	private Map<String, FileInfo> files;
 
 	public FileDatabase(String sharedFolder) {
+		this.sharedFolder = sharedFolder;
 		File theDir = new File(sharedFolder);
 		if (!theDir.exists()) {
 			theDir.mkdirs();
@@ -24,7 +26,15 @@ public class FileDatabase {
 		}
 	}
 
-	public FileInfo[] getFiles() {
+	public synchronized void refresh() {
+		File theDir = new File(sharedFolder);
+		if (!theDir.exists()) {
+			theDir.mkdirs();
+		}
+		this.files = FileInfo.loadFileMapFromFolder(theDir);
+	}
+
+	public synchronized FileInfo[] getFiles() {
 		FileInfo[] fileinfoarray = new FileInfo[files.size()];
 		int numFiles = 0;
 		for (FileInfo f : files.values()) {
@@ -33,7 +43,7 @@ public class FileDatabase {
 		return fileinfoarray;
 	}
 
-	public String lookupFilePath(String fileHash) {
+	public synchronized String lookupFilePath(String fileHash) {
 		FileInfo f = files.get(fileHash);
 		if (f != null) {
 			return f.filePath;

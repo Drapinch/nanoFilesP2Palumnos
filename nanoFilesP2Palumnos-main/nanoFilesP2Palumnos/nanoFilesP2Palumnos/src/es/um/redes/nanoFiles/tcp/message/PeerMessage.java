@@ -136,7 +136,9 @@ public class PeerMessage {
 			
 			// 4. Preparamos el array y leemos los bytes exactos
 			byte[] data = new byte[(int) dataSize];
-			dis.readFully(data);                  // Leer array completo binario
+			if (dataSize > 0) {
+				dis.readFully(data);              // Leer array completo binario
+			}
 			message.setFileData(data);
 			
 			message.setChunkOffset(dis.readLong());
@@ -147,9 +149,8 @@ public class PeerMessage {
 			message.setFileList(dis.readUTF());
 			break;
 		default:
-			System.err.println("PeerMessage.readMessageFromInputStream doesn't know how to parse this message opcode: "
-					+ PeerMessageOps.opcodeToOperation(opcode));
-			System.exit(-1);
+			throw new IOException("PeerMessage.readMessageFromInputStream: unknown opcode "
+					+ opcode + " (" + PeerMessageOps.opcodeToOperation(opcode) + ")");
 		}
 		return message;
 	}
@@ -169,11 +170,12 @@ public class PeerMessage {
 			break;
 
 		case PeerMessageOps.OPCODE_FILE_DATA:
+			byte[] outData = fileData != null ? fileData : new byte[0];
 			dos.writeUTF(hash != null ? hash : "");
 			dos.writeUTF(name != null ? name : "");
-			dos.writeLong(size);
-			if (fileData != null && fileData.length > 0) {
-				dos.write(fileData);
+			dos.writeLong(outData.length);
+			if (outData.length > 0) {
+				dos.write(outData);
 			}
 			dos.writeLong(chunkOffset);
 			dos.writeLong(totalFileSize);

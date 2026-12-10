@@ -12,28 +12,31 @@ public class PeerMessageOps {
 
 	// ---- Respuestas del Servidor al Cliente (Éxito) ----
 	public static final byte OPCODE_FILELIST_RESP = 11;   // Devuelve la lista de ficheros
-	public static final byte OPCODE_FILE_DATA = 12;       // Devuelve los datos de un fichero
+	public static final byte OPCODE_FILE_DATA = 12;       // Devuelve los datos de un fichero o fragmento
 
 	// ---- Respuestas del Servidor al Cliente (Errores) ----
 	public static final byte OPCODE_ERR_NOT_FOUND = 21;       // Fichero no encontrado
 	public static final byte OPCODE_ERR_AMBIGUOUS_HASH = 22;  // Hash corto coincide con varios ficheros
-	/*
-	 * TODO: (Boletín MensajesBinarios) Añadir aquí todas las constantes que definen
-	 * los diferentes tipos de mensajes del protocolo de comunicación con un par
-	 * servidor de ficheros (valores posibles del campo "operation").
-	 */
-	
 
+	private static final Byte[] _valid_opcodes = {
+		OPCODE_INVALID_CODE,
+		OPCODE_FILELIST_REQ,
+		OPCODE_DOWNLOAD_REQ,
+		OPCODE_FILELIST_RESP,
+		OPCODE_FILE_DATA,
+		OPCODE_ERR_NOT_FOUND,
+		OPCODE_ERR_AMBIGUOUS_HASH
+	};
 
-
-
-	/*
-	 * TODO: (Boletín MensajesBinarios) Definir constantes con nuevos opcodes de
-	 * mensajes definidos anteriormente, añadirlos al array "valid_opcodes" y añadir
-	 * su representación textual a "valid_operations_str" EN EL MISMO ORDEN.
-	 */
-	private static final Byte[] _valid_opcodes = { OPCODE_INVALID_CODE,};
-	private static final String[] _valid_operations_str = { "INVALID_OPCODE",};
+	private static final String[] _valid_operations_str = {
+		"INVALID_OPCODE",
+		"FILELIST_REQ",
+		"DOWNLOAD_REQ",
+		"FILELIST_RESP",
+		"FILE_DATA",
+		"ERR_NOT_FOUND",
+		"ERR_AMBIGUOUS_HASH"
+	};
 
 	private static Map<String, Byte> _operation_to_opcode;
 	private static Map<Byte, String> _opcode_to_operation;

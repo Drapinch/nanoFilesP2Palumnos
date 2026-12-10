@@ -161,7 +161,7 @@ public class NFControllerLogicDir {
 							+ dl.filehash + ")");
 				}
 			} else {
-				System.out.println("* Computed SHA-256: " + checksum);
+				System.out.println("* Computed SHA-1: " + checksum);
 			}
 			return true;
 		} catch (java.io.IOException e) {
@@ -214,6 +214,6 @@ public class NFControllerLogicDir {
 	}
 
 	public Map<String, InetSocketAddress[]> searchFilesByHash(String hashSubstring) {
-		return directoryConnector.searchFilesByHash(hashSubstring);
+		return directoryConnector.searchFilesByHash(hashSubstring, registeredAsServer);
 	}
 }

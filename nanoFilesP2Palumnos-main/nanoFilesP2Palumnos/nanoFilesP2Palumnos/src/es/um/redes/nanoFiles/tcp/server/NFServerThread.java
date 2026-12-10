@@ -24,7 +24,7 @@ public class NFServerThread extends Thread {
 	public void run() {
 		System.out.println(" [Hilo] Atendiendo a un nuevo cliente en segundo plano...");
 		if (server != null) {
-			server.serveFilesToClient(clientSocket);
+			server.serveClient(clientSocket);
 		} else {
 			NFServer.serveFilesToClient(clientSocket);
 		}

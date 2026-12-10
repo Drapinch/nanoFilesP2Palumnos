@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Memoria del Proyecto nanoFiles - Redes de Comunicaciones</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  body {
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.5;
+    font-size: 10.5pt;
+    margin: 0;
+    padding: 0;
+  }
+  .cover {
+    border: 2px solid #1d4ed8;
+    border-radius: 10px;
+    padding: 36px 28px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    margin-bottom: 24px;
+    page-break-after: always;
+  }
+  .cover h1 {
+    font-size: 24pt;
+    color: #1e3a8a;
+    margin: 0 0 8px 0;
+    border: none;
+  }
+  .cover .subtitle {
+    font-size: 13pt;
+    color: #334155;
+    margin-bottom: 24px;
+  }
+  .cover .meta {
+    background: #ffffff;
+    border-left: 4px solid #2563eb;
+    padding: 14px 18px;
+    border-radius: 4px;
+    font-size: 10.5pt;
+  }
+  h1, h2, h3, h4 {
+    color: #1e3a8a;
+    page-break-after: avoid;
+  }
+  h1 {
+    font-size: 16pt;
+    border-bottom: 2px solid #2563eb;
+    padding-bottom: 4px;
+    margin-top: 24px;
+  }
+  h2 {
+    font-size: 12.5pt;
+    color: #1d4ed8;
+    margin-top: 16px;
+  }
+  h3 {
+    font-size: 11pt;
+    color: #0f172a;
+    margin-top: 12px;
+  }
+  p { margin: 6px 0 10px 0; text-align: justify; }
+  ul, ol { margin: 6px 0 12px 20px; }
+  li { margin-bottom: 4px; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 9.2pt;
+    color: #0f172a;
+  }
+  pre {
+    font-family: Consolas, "Courier New", monospace;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 8.6pt;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+    page-break-inside: avoid;
+    margin: 8px 0 12px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px 0;
+    font-size: 9.3pt;
+    page-break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #1e40af;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .box {
+    background: #f0f9ff;
+    border-left: 4px solid #0284c7;
+    padding: 10px 14px;
+    margin: 10px 0;
+    border-radius: 4px;
+    page-break-inside: avoid;
+  }
+  .warn-box {
+    background: #fffbeb;
+    border: 1px dashed #d97706;
+    border-left: 4px solid #d97706;
+    padding: 12px 14px;
+    margin: 12px 0;
+    border-radius: 4px;
+    page-break-inside: avoid;
+  }
+  .diagram-card {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px;
+    background: #ffffff;
+    margin: 10px 0 14px 0;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .diagram-caption {
+    font-size: 9pt;
+    color: #475569;
+    margin-top: 6px;
+    font-style: italic;
+  }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>Memoria Técnica: Proyecto <em>nanoFiles</em> P2P</h1>
+  <div class="subtitle">Diseño de Protocolos, Implementación Concurrente y Ampliaciones Obligatorias<br>Asignatura: Redes de Comunicaciones — Curso 2025/26</div>
+  <div class="meta">
+    <strong>Autor:</strong> David Cano Pérez (DNI: <code>77700301E</code>)<br>
+    <strong>Identificador de Protocolo (<code>PROTOCOL_ID</code>):</strong> <code>77700301E</code><br>
+    <strong>Entorno objetivo:</strong> Java 21 (Eclipse IDE / Linux Ubuntu en hosts distribuidos)<br>
+    <strong>Entregables incluidos:</strong> Código fuente Eclipse, <code>Directory.jar</code>, <code>NanoFiles.jar</code> y esta documentación en PDF
+  </div>
+  <br>
+  <h3>Índice de Contenidos</h3>
+  <ol>
+    <li>Introducción y Arquitectura General</li>
+    <li>Protocolo Cliente-Servidor con el Directorio (UDP)</li>
+    <li>Protocolo Peer-to-Peer de Transferencia y Consulta (TCP)</li>
+    <li>Diseño e Implementación de las Ampliaciones Obligatorias y Mejoras</li>
+    <li>Despliegue en Linux (Ubuntu) y Pruebas Realizadas</li>
+    <li>Capturas de Wireshark</li>
+    <li>Conclusiones</li>
+  </ol>
+</div>
+
+<h1>1. Introducción y Arquitectura General</h1>
+<p>
+El sistema <strong>nanoFiles</strong> es una aplicación distribuida de compartición y descarga de ficheros basada en una arquitectura P2P híbrida en Java. Combina un servidor de directorio centralizado (<code>Directory</code>) que mantiene el censo dinámico de pares y un catálogo propio de ficheros, junto con nodos pares (<code>NanoFiles</code>) capaces de actuar simultáneamente como clientes UDP ante el directorio, clientes TCP frente a otros pares y servidores TCP concurrentes multihilo.
+</p>
+<ul>
+  <li><strong>Plano de control (<code>Directory</code> ↔ <code>NanoFiles</code>)</strong>: Opera sobre <strong>UDP (puerto 6868)</strong> mediante un protocolo fiable de <em>parada y espera</em> con temporizadores y retransmisiones, codificado en mensajes textuales ASCII/UTF-8 con formato <code>campo:valor</code>.</li>
+  <li><strong>Plano de transferencia P2P (<code>NanoFiles</code> ↔ <code>NanoFiles</code>)</strong>: Opera sobre <strong>TCP (puerto 10000 o puerto dinámico si hay colisión en el mismo host)</strong> con mensajes binarios multiformato encabezados por un <code>opcode</code> de 1 byte.</li>
+  <li><strong>Identificación e integridad</strong>: Cada fichero se identifica unívocamente por su resumen criptográfico <code>SHA-1</code> calculado con <code>FileDigest</code>, permitiendo detectar ficheros idénticos aunque tengan distinto nombre y diferenciar ficheros distintos que compartan el mismo nombre.</li>
+</ul>
+
+<div class="box">
+  <strong>Aspectos clave de portabilidad Linux (Ubuntu) y Java 21:</strong> Toda la compilación del código y generación de <code>Directory.jar</code> y <code>NanoFiles.jar</code> se ha realizado con compatibilidad explícita <code>--release 21</code>. Se emplea <code>File.separator</code> / <code>java.nio.file.Path</code> para rutas de ficheros, codificación explícita <code>StandardCharsets.UTF_8</code> en los datagramas UDP, obtención dinámica de la IP origen del peer en el directorio mediante <code>pkt.getSocketAddress()</code> (permitiendo ejecutar directorio y peers en hosts distintos) y control de fin de flujo (<code>EOF</code> / <code>Ctrl+D</code>) en <code>NFShell</code>.
+</div>
+
+<h1>2. Protocolo con el Directorio (UDP)</h1>
+
+<h2>2.1. Diseño del protocolo y formato de los mensajes</h2>
+<p>
+El protocolo entre <code>DirectoryConnector</code> y <code>NFDirectoryServer</code> utiliza mensajes textuales estructurados en líneas <code>campo:valor\n</code>, finalizando cada mensaje con una línea vacía (<code>\n</code>). La primera línea indica siempre la operación (<code>operation</code>).
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Operación (<code>operation</code>)</th>
+      <th>Sentido</th>
+      <th>Campos utilizados</th>
+      <th>Propósito</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>ping</code></td><td>Peer → Dir</td><td><code>operation</code>, <code>protocolid</code></td><td>Comprobar disponibilidad del directorio y compatibilidad de <code>PROTOCOL_ID</code>.</td></tr>
+    <tr><td><code>ping_ok</code></td><td>Dir → Peer</td><td><code>operation</code>, <code>status</code></td><td>Respuesta: <code>welcome</code> si coincide el protocolo o <code>denied</code> en caso contrario.</td></tr>
+    <tr><td><code>register_server</code></td><td>Peer → Dir</td><td><code>operation</code>, <code>nickname</code>, <code>serverport</code></td><td>Dar de alta al peer como servidor TCP en la IP origen y puerto indicado.</td></tr>
+    <tr><td><code>register_server_ok</code></td><td>Dir → Peer</td><td><code>operation</code>, <code>nickname</code></td><td>Confirma el alta y devuelve el nickname definitivo (resuelve colisiones).</td></tr>
+    <tr><td><code>unregister_server</code></td><td>Peer → Dir</td><td><code>operation</code>, <code>nickname</code></td><td>Dar de baja al peer del censo de servidores activos (comando <code>quit</code>).</td></tr>
+    <tr><td><code>unregister_server_ok</code></td><td>Dir → Peer</td><td><code>operation</code></td><td>Confirmación idempotente de baja en el directorio.</td></tr>
+    <tr><td><code>filelist</code></td><td>Peer → Dir</td><td><code>operation</code></td><td>Solicitar el listado de ficheros alojados en <code>dir-shared</code> del directorio.</td></tr>
+    <tr><td><code>filelist_ok</code></td><td>Dir → Peer</td><td><code>operation</code>, <code>filelist</code></td><td>Listado codificado como <code>hash1,nombre1,tam1;hash2,nombre2,tam2...</code></td></tr>
+    <tr><td><code>peerlist</code></td><td>Peer → Dir</td><td><code>operation</code></td><td>Solicitar el censo de peers registrados en el directorio.</td></tr>
+    <tr><td><code>peerlist_ok</code></td><td>Dir → Peer</td><td><code>operation</code>, <code>peerlist</code></td><td>Censo codificado como <code>nick1,ip1,puerto1;nick2,ip2,puerto2...</code></td></tr>
+    <tr><td><code>error</code></td><td>Dir → Peer</td><td><code>operation</code></td><td>Indica operación desconocida o parámetros inválidos.</td></tr>
+  </tbody>
+</table>
+
+<h3>Ejemplos de mensajes intercambiados con el Directorio</h3>
+<pre>
+# 1. Comprobación de compatibilidad (ping compatible y respuesta)
+Peer -&gt; Dir:   operation:ping\nprotocolid:77700301E\n\n
+Dir  -&gt; Peer:  operation:ping_ok\nstatus:welcome\n\n
+
+# 2. Registro de servidor TCP y resolución de colisión de nickname
+Peer -&gt; Dir:   operation:register_server\nnickname:david\nserverport:10000\n\n
+Dir  -&gt; Peer:  operation:register_server_ok\nnickname:david4\n\n
+
+# 3. Baja del servidor al ejecutar quit
+Peer -&gt; Dir:   operation:unregister_server\nnickname:david4\n\n
+Dir  -&gt; Peer:  operation:unregister_server_ok\n\n
+
+# 4. Consulta de peers y ficheros del directorio
+Dir  -&gt; Peer:  operation:peerlist_ok\npeerlist:p1_2kb,192.168.1.15,10000;p2_3kb,192.168.1.16,10000\n\n
+Dir  -&gt; Peer:  operation:filelist_ok\nfilelist:09ed405d...e4ea,informe_redes.txt,61\n\n
+</pre>
+
+<h2>2.2. Autómatas Cliente y Servidor del Directorio</h2>
+<p>
+El cliente implementa un esquema de <strong>parada y espera</strong> sobre UDP con temporizador <code>TIMEOUT = 1000 ms</code> y máximo <code>MAX_NUMBER_OF_ATTEMPTS = 5</code> reintentos (evento <code>timeout_n</code>). El servidor de directorio es <em>stateless</em> respecto a las sesiones individuales (responde a cada petición según el estado global de <code>registeredPeers</code> y <code>directoryFiles</code>).
+</p>
+
+<div class="diagram-card">
+  <svg width="650" height="260" viewBox="0 0 650 260" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e3a8a"/>
+      </marker>
+    </defs>
+    <!-- Start arrow -->
+    <line x1="10" y1="75" x2="42" y2="75" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr)"/>
+    <!-- States -->
+    <circle cx="70" cy="75" r="24" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="70" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">q0</text>
+    <text x="70" y="85" text-anchor="middle" font-size="8" fill="#334155">OFFLINE</text>
+
+    <circle cx="230" cy="75" r="24" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="230" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400e">q1</text>
+    <text x="230" y="85" text-anchor="middle" font-size="8" fill="#334155">WAIT_PING</text>
+
+    <circle cx="395" cy="75" r="24" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <text x="395" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#166534">q2</text>
+    <text x="395" y="85" text-anchor="middle" font-size="8" fill="#334155">CONNECTED</text>
+
+    <circle cx="570" cy="75" r="24" fill="#e0e7ff" stroke="#4338ca" stroke-width="2"/>
+    <circle cx="570" cy="75" r="20" fill="none" stroke="#4338ca" stroke-width="1.2"/>
+    <text x="570" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#312e81">q3</text>
+    <text x="570" y="85" text-anchor="middle" font-size="7.5" fill="#334155">SERVING</text>
+
+    <circle cx="230" cy="200" r="22" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+    <text x="230" y="198" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#991b1b">q_err</text>
+    <text x="230" y="210" text-anchor="middle" font-size="7.5" fill="#7f1d1d">NO_RESP</text>
+
+    <!-- q0 -> q1 -->
+    <path d="M 94 67 Q 150 42 206 67" fill="none" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="150" y="45" text-anchor="middle" font-size="9" fill="#1e293b">snd(ping)</text>
+    <!-- q1 -> q0 (denied) -->
+    <path d="M 206 83 Q 150 108 94 83" fill="none" stroke="#dc2626" stroke-width="1.4" marker-end="url(#arr)"/>
+    <text x="150" y="110" text-anchor="middle" font-size="9" fill="#991b1b">rcv(ping_ok:denied)</text>
+    <!-- q1 self loop timeout -->
+    <path d="M 218 52 C 205 15, 255 15, 242 52" fill="none" stroke="#d97706" stroke-width="1.4" marker-end="url(#arr)"/>
+    <text x="230" y="18" text-anchor="middle" font-size="8.5" fill="#92400e">timeout / snd(ping)</text>
+    <!-- q1 -> q_err timeout_n -->
+    <line x1="230" y1="99" x2="230" y2="176" stroke="#dc2626" stroke-width="1.4" marker-end="url(#arr)"/>
+    <text x="235" y="142" text-anchor="start" font-size="8.5" fill="#991b1b">timeout_n (5)</text>
+    <!-- q1 -> q2 -->
+    <line x1="254" y1="75" x2="369" y2="75" stroke="#15803d" stroke-width="1.6" marker-end="url(#arr)"/>
+    <text x="312" y="68" text-anchor="middle" font-size="9" fill="#166534">rcv(welcome)</text>
+    <!-- q2 self loop queries -->
+    <path d="M 380 52 C 360 12, 430 12, 410 52" fill="none" stroke="#1e3a8a" stroke-width="1.4" marker-end="url(#arr)"/>
+    <text x="395" y="16" text-anchor="middle" font-size="8.5" fill="#1e293b">filelist / peerlist (+timeout)</text>
+    <!-- q2 -> q3 -->
+    <path d="M 419 67 Q 482 40 546 67" fill="none" stroke="#4338ca" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="482" y="42" text-anchor="middle" font-size="8.5" fill="#312e81">snd(register) / rcv(ok)</text>
+    <!-- q3 -> q0 (quit) -->
+    <path d="M 555 96 C 480 215, 160 245, 75 101" fill="none" stroke="#334155" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+    <text x="395" y="218" text-anchor="middle" font-size="8.8" fill="#334155">quit: snd(unregister_server) / rcv(unregister_server_ok)</text>
+    <!-- q3 self loop queries -->
+    <path d="M 558 52 C 542 14, 598 14, 582 52" fill="none" stroke="#1e3a8a" stroke-width="1.4" marker-end="url(#arr)"/>
+    <text x="570" y="16" text-anchor="middle" font-size="8.5" fill="#1e293b">filelist / peerlist</text>
+  </svg>
+  <div class="diagram-caption">Figura 1. Autómata del Peer como cliente del Directorio (parada y espera con reintentos acotados).</div>
+</div>
+
+<div class="diagram-card">
+  <svg width="580" height="150" viewBox="0 0 580 150" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e3a8a"/>
+      </marker>
+    </defs>
+    <line x1="20" y1="75" x2="64" y2="75" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr2)"/>
+    <circle cx="95" cy="75" r="28" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <circle cx="95" cy="75" r="24" fill="none" stroke="#1d4ed8" stroke-width="1"/>
+    <text x="95" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">q0</text>
+    <text x="95" y="84" text-anchor="middle" font-size="8" fill="#334155">LISTEN</text>
+
+    <circle cx="385" cy="75" r="28" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="385" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400e">q1</text>
+    <text x="385" y="84" text-anchor="middle" font-size="8" fill="#334155">PROCESS</text>
+
+    <path d="M 123 64 Q 240 22 357 64" fill="none" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr2)"/>
+    <text x="240" y="34" text-anchor="middle" font-size="9" fill="#1e293b">rcv(ping | register | unregister | filelist | peerlist)</text>
+
+    <path d="M 357 86 Q 240 128 123 86" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr2)"/>
+    <text x="240" y="122" text-anchor="middle" font-size="9" fill="#166534">snd(ping_ok | register_ok | unregister_ok | filelist_ok | peerlist_ok | error)</text>
+  </svg>
+  <div class="diagram-caption">Figura 2. Autómata del Servidor de Directorio (stateless, responde según el mensaje recibido y actualiza registeredPeers).</div>
+</div>
+
+<h3>Aspectos relevantes de implementación (UDP)</h3>
+<ul>
+  <li><strong>Control de pérdidas (<code>-loss</code>)</strong>: En <code>NFDirectoryServer.run()</code> se invoca <code>receiveDatagram()</code>, el cual descarta paquetes aleatoriamente cuando <code>Math.random() &lt; messageDiscardProbability</code>, permitiendo validar el mecanismo de retransmisión.</li>
+  <li><strong>Extracción exacta del datagrama</strong>: En <code>DirectoryConnector.sendAndReceiveDatagrams()</code> se copian únicamente <code>packetFromServer.getLength()</code> bytes en lugar del búfer máximo de <code>65507</code> bytes.</li>
+  <li><strong>Seguridad con aserciones y puertos</strong>: En <code>DirMessage.fromString()</code> la referencia <code>m</code> inicia en <code>null</code> para respetar las aserciones <code>-ea</code> al recibir la línea <code>operation</code>, y <code>serverPort</code> inicia en <code>-1</code> para no emitir <code>serverport:0</code> en mensajes sin puerto.</li>
+</ul>
+
+<h1>3. Protocolo Peer-to-Peer (TCP)</h1>
+
+<h2>3.1. Formato de los mensajes binarios (<code>PeerMessage</code>)</h2>
+<p>
+La transferencia directa entre pares utiliza un canal TCP fiable y se codifica en formato binario mediante <code>DataInputStream</code> y <code>DataOutputStream</code>. Todos los mensajes comienzan con un campo <code>Opcode</code> de <code>1 byte</code> registrado en <code>PeerMessageOps</code>:
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Mensaje (<code>PeerMessageOps</code>)</th>
+      <th>Opcode</th>
+      <th>Estructura de campos binarios (en orden estricto)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>OPCODE_FILELIST_REQ</code></td><td><code>1 (0x01)</code></td><td><code>Opcode (1B)</code> — Formato Control</td></tr>
+    <tr><td><code>OPCODE_FILELIST_RESP</code></td><td><code>11 (0x0B)</code></td><td><code>Opcode (1B)</code> + <code>fileList (UTF)</code></td></tr>
+    <tr><td><code>OPCODE_DOWNLOAD_REQ</code></td><td><code>2 (0x02)</code></td><td><code>Opcode (1B)</code> + <code>hash (UTF)</code> + <code>chunkOffset (long 8B)</code> + <code>chunkSize (int 4B)</code></td></tr>
+    <tr><td><code>OPCODE_FILE_DATA</code></td><td><code>12 (0x0C)</code></td><td><code>Opcode (1B)</code> + <code>hash (UTF)</code> + <code>name (UTF)</code> + <code>dataSize (long 8B)</code> + <code>fileData (byte[dataSize])</code> + <code>chunkOffset (long 8B)</code> + <code>totalFileSize (long 8B)</code></td></tr>
+    <tr><td><code>OPCODE_ERR_NOT_FOUND</code></td><td><code>21 (0x15)</code></td><td><code>Opcode (1B)</code> — Formato Control</td></tr>
+    <tr><td><code>OPCODE_ERR_AMBIGUOUS_HASH</code></td><td><code>22 (0x16)</code></td><td><code>Opcode (1B)</code> — Formato Control</td></tr>
+  </tbody>
+</table>
+
+<h3>Ejemplos de intercambio binario TCP</h3>
+<pre>
+# Sondeo inicial de metadatos (offset = 0, chunkSize = 0):
+Cliente -&gt; Servidor:  [0x02] [UTF:"119df6a7"] [long:0] [int:0]
+Servidor -&gt; Cliente:  [0x0C] [UTF:"119df6a7...bbe3"] [UTF:"shared_doc.bin"] [long:0] [] [long:0] [long:25600]
+
+# Petición de fragmento (offset = 4096, chunkSize = -1 para usar el tamaño configurado N del servidor):
+Cliente -&gt; Servidor:  [0x02] [UTF:"119df6a7...bbe3"] [long:4096] [int:-1]
+Servidor -&gt; Cliente:  [0x0C] [UTF:"119df6a7...bbe3"] [UTF:"shared_doc.bin"] [long:6144] [&lt;6144 bytes&gt;] [long:4096] [long:25600]
+</pre>
+
+<h2>3.2. Autómatas Peer Cliente y Peer Servidor (TCP)</h2>
+
+<div class="diagram-card">
+  <svg width="640" height="190" viewBox="0 0 640 190" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e3a8a"/>
+      </marker>
+    </defs>
+    <line x1="15" y1="95" x2="48" y2="95" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr3)"/>
+    <circle cx="75" cy="95" r="24" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="75" y="99" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">q0</text>
+
+    <circle cx="245" cy="50" r="24" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="245" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400e">q1</text>
+
+    <circle cx="245" cy="145" r="24" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="245" y="149" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400e">q2</text>
+
+    <circle cx="445" cy="50" r="24" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <circle cx="445" cy="50" r="20" fill="none" stroke="#15803d" stroke-width="1.2"/>
+    <text x="445" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#166534">q3</text>
+
+    <circle cx="445" cy="145" r="24" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <circle cx="445" cy="145" r="20" fill="none" stroke="#15803d" stroke-width="1.2"/>
+    <text x="445" y="149" text-anchor="middle" font-size="11" font-weight="bold" fill="#166534">q4</text>
+
+    <circle cx="585" cy="145" r="24" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+    <circle cx="585" cy="145" r="20" fill="none" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="585" y="149" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#991b1b">q_err</text>
+
+    <line x1="97" y1="86" x2="219" y2="54" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <text x="150" y="58" text-anchor="middle" font-size="8.5" fill="#1e293b">snd(FILELIST_REQ)</text>
+
+    <line x1="269" y1="50" x2="419" y2="50" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <text x="344" y="42" text-anchor="middle" font-size="8.5" fill="#166534">rcv(FILELIST_RESP)</text>
+
+    <line x1="97" y1="104" x2="219" y2="140" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <text x="150" y="138" text-anchor="middle" font-size="8.5" fill="#1e293b">snd(DOWNLOAD_REQ)</text>
+
+    <line x1="269" y1="145" x2="419" y2="145" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <text x="344" y="137" text-anchor="middle" font-size="8.5" fill="#166534">rcv(FILE_DATA) [chunk]</text>
+
+    <path d="M 445 121 C 410 85, 280 85, 250 121" fill="none" stroke="#4338ca" stroke-width="1.3" stroke-dasharray="4,2" marker-end="url(#arr3)"/>
+    <text x="347" y="91" text-anchor="middle" font-size="8.2" fill="#312e81">offset &lt; total: siguiente chunk</text>
+
+    <path d="M 260 165 Q 415 190 560 155" fill="none" stroke="#dc2626" stroke-width="1.4" marker-end="url(#arr3)"/>
+    <text x="415" y="182" text-anchor="middle" font-size="8.5" fill="#991b1b">rcv(ERR_NOT_FOUND | ERR_AMBIGUOUS_HASH)</text>
+  </svg>
+  <div class="diagram-caption">Figura 3. Autómata del Peer Cliente TCP (peerfiles, whohas y peerdl por fragmentos).</div>
+</div>
+
+<div class="diagram-card">
+  <svg width="600" height="150" viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e3a8a"/>
+      </marker>
+    </defs>
+    <line x1="15" y1="75" x2="48" y2="75" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr4)"/>
+    <circle cx="75" cy="75" r="24" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="75" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">q0</text>
+    <text x="75" y="84" text-anchor="middle" font-size="7.5" fill="#334155">ACCEPT</text>
+
+    <circle cx="270" cy="40" r="22" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="270" y="44" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#92400e">q1</text>
+
+    <circle cx="270" cy="112" r="22" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="270" y="116" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#92400e">q2</text>
+
+    <circle cx="515" cy="75" r="24" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <circle cx="515" cy="75" r="20" fill="none" stroke="#15803d" stroke-width="1.2"/>
+    <text x="515" y="72" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#166534">q3</text>
+    <text x="515" y="84" text-anchor="middle" font-size="7.5" fill="#334155">CLOSE</text>
+
+    <line x1="97" y1="67" x2="246" y2="43" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr4)"/>
+    <text x="172" y="45" text-anchor="middle" font-size="8.5" fill="#1e293b">rcv(FILELIST_REQ)</text>
+    <line x1="292" y1="43" x2="491" y2="69" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr4)"/>
+    <text x="392" y="44" text-anchor="middle" font-size="8.5" fill="#166534">snd(FILELIST_RESP)</text>
+
+    <line x1="97" y1="83" x2="246" y2="109" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr4)"/>
+    <text x="172" y="110" text-anchor="middle" font-size="8.5" fill="#1e293b">rcv(DOWNLOAD_REQ)</text>
+    <line x1="292" y1="109" x2="491" y2="81" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr4)"/>
+    <text x="392" y="112" text-anchor="middle" font-size="8.5" fill="#166534">snd(FILE_DATA [≤ N KB] | ERR_*)</text>
+  </svg>
+  <div class="diagram-caption">Figura 4. Autómata de cada hilo trabajador (NFServerThread) en el Peer Servidor TCP concurrente.</div>
+</div>
+
+<h1>4. Diseño e Implementación de las Ampliaciones y Mejoras</h1>
+
+<h2>4.1. Comando <code>quit</code>: Baja automática en el directorio y cierre inmediato</h2>
+<ul>
+  <li><strong>Control de estado de registro</strong>: <code>NFControllerLogicDir</code> mantiene el booleano <code>registeredAsServer</code> (activado en <code>registerFileServer</code> y limpiado en <code>unregisterFileServer</code>).</li>
+  <li><strong>Secuencia de parada (<code>NFController</code>, rama <code>COM_QUIT</code>)</strong>: Si <code>controllerPeer.serving()</code> es cierto, detiene el <code>ServerSocket</code> mediante <code>stopFileServer</code>; si <code>isRegisteredAsServer()</code> es cierto, envía <code>OPERATION_UNREGISTER_SERVER</code> al directorio antes de finalizar el bucle del shell.</li>
+  <li><strong>Hilos <code>daemon</code> y terminación inmediata</strong>: Tanto el hilo principal del servidor TCP (<code>serverBackgroundThread</code>) como cada hilo trabajador (<code>NFServerThread</code>) ejecutan <code>setDaemon(true)</code>, garantizando que la aplicación finalice de forma inmediata aunque haya transferencias activas.</li>
+  <li><strong>Tolerancia a salidas abruptas y retransmisiones</strong>: Se registró un <code>ShutdownHook</code> en la JVM para dar de baja al nodo ante <code>Ctrl+C</code>, y <code>NFDirectoryServer</code> trata <code>unregister_server</code> de manera idempotente por <code>nickname</code> exacto (sin afectar a otros peers en la misma máquina).</li>
+</ul>
+
+<h2>4.2. Comando <code>peerdl *</code>: Descarga secuencial multi-servidor y resumen obligatorio</h2>
+<p>
+La descarga mediante <code>peerdl * &lt;hash_substring&gt;</code> se ha implementado en <code>NFControllerLogicP2P.downloadFileFromServersSequential(...)</code> en cuatro etapas:
+</p>
+<ol>
+  <li><strong>Localización y desambiguación</strong>: <code>DirectoryConnector.searchFilesByHash</code> consulta la lista de peers en el directorio y solicita por TCP el catálogo de cada servidor para construir un mapa <code>hashCompleto → InetSocketAddress[]</code>. Si la subcadena coincide con varios hashes distintos, se cancela informando de la ambigüedad.</li>
+  <li><strong>Sondeo inicial de metadatos</strong>: Se conecta al primer servidor disponible con <code>offset = 0, chunkSize = 0</code> para obtener el nombre original, el tamaño total (<code>totalSize</code>) y el hash completo.</li>
+  <li><strong>Bucle secuencial <em>round-robin</em></strong>: Con <code>currentOffset = 0</code> y un índice rotatorio <code>serverIndex = (targetIdx + 1) % numServers</code>, se solicita cada fragmento consecutivo al siguiente servidor de la lista (<code>downloadFileChunk(resolvedHash, currentOffset, -1)</code>). Si un servidor falla, se intentan los servidores alternativos para ese mismo fragmento antes de abortar.</li>
+  <li><strong>Verificación <code>SHA-1</code>, guardado seguro y resumen</strong>: Se almacena el fichero sin sobrescribir ficheros previos mediante <code>FileNameUtil.chooseAvailableName</code>, se recalcula y comprueba el checksum <code>SHA-1</code> (refrescando <code>NanoFiles.db</code>), y se imprime por pantalla un resumen estructurado con fichero, tamaño, hash, ruta local y el detalle por cada servidor (dirección IP:puerto, bytes descargados, número de fragmentos y porcentaje).</li>
+</ol>
+
+<h2>4.3. Tamaño de chunk variable mediante <code>serve N</code></h2>
+<ul>
+  <li><strong>Validación en el shell (<code>NFCommands</code> y <code>NFShell</code>)</strong>: El comando <code>serve</code> admite un parámetro entero opcional <code>N &gt; 0</code> en kilobytes (por defecto <code>NFServer.DEFAULT_CHUNK_SIZE_KB = 10</code>). Si <code>N &le; 0</code> o no es numérico, se rechaza el comando mostrando el uso correcto.</li>
+  <li><strong>Limitación en servidor (<code>NFServer</code> + <code>NFServerThread</code>)</strong>: El constructor <code>NFServer(int chunkSizeKB)</code> fija <code>chunkSize = chunkSizeKB * 1024</code> bytes y cada <code>NFServerThread</code> recibe una referencia a su instancia <code>NFServer</code>. Al atender <code>OPCODE_DOWNLOAD_REQ</code>, se calcula <code>effectiveChunkSize = Math.min(requestedChunkSize, configuredChunkSize)</code> (o <code>configuredChunkSize</code> si <code>requestedChunkSize &lt; 0</code>) y se lee el fragmento exacto usando <code>RandomAccessFile.seek(chunkOffset)</code> y <code>readFully(...)</code>.</li>
+</ul>
+
+<h2>4.4. Comando <code>whohas &lt;filename_substring&gt;</code></h2>
+<ul>
+  <li><strong>Búsqueda combinada (directorio + peers)</strong>: <code>NFControllerLogicP2P.whoHas(...)</code> consulta primero los ficheros propios del directorio (<code>dirLogic.fetchFileList()</code>) y después recorre el censo de peers registrados (<code>dirLogic.fetchPeerList()</code>), excluyendo el propio nodo únicamente si está registrado como servidor, y obtiene sus ficheros vía TCP (<code>NFConnector.getPeerFileListData()</code>).</li>
+  <li><strong>Detección de colisiones de nombre con distinto hash</strong>: Todos los ficheros coincidentes (insensible a mayúsculas/minúsculas) se agrupan en un mapa indexado por su hash <code>SHA-1</code> (<code>Map&lt;String, WhoHasMatch&gt;</code>). Si un mismo nombre de fichero aparece asociado a más de un hash distinto, cada versión se muestra en una entrada independiente con su tamaño, hash, lista de fuentes (incluyendo <code>Directorio @ host:6868</code>) y el aviso explícito: <code>AVISO: Existe más de un fichero con este nombre y distinto hash.</code></li>
+</ul>
+
+<h2>4.5. Otras mejoras de robustez implementadas</h2>
+<ul>
+  <li><strong>Resolución de colisiones de nickname</strong>: <code>NFDirectoryServer</code> detecta nicknames repetidos al procesar <code>register_server</code> y genera una variante libre con <code>NickGenerator.variantWithDigit(...)</code>.</li>
+  <li><strong>Fallback de puerto TCP local</strong>: Si el puerto <code>10000</code> ya está ocupado en el host (p. ej. múltiples peers en la misma máquina), <code>NFServer</code> liga automáticamente un puerto efímero libre (<code>new InetSocketAddress(0)</code>) y registra ese puerto en el directorio.</li>
+  <li><strong>Actualización dinámica de la base de datos local</strong>: <code>FileDatabase.refresh()</code> actualiza la lista compartida tras descargas exitosas y al ejecutar <code>myfiles</code> o <code>serve</code>.</li>
+</ul>
+
+<h1>5. Despliegue en Linux (Ubuntu) y Pruebas Realizadas</h1>
+<p>
+Para ejecutar el sistema en los laboratorios de Linux (Ubuntu) en máquinas distintas:
+</p>
+<pre>
+# Máquina 1 (Servidor de Directorio, p.ej. 192.168.1.10)
+java -jar Directory.jar -dir dir-shared -loss 0.0
+
+# Máquina 2 (Peer A sirviendo chunks de 2 KB)
+java -jar NanoFiles.jar carpeta_peerA
+# Responder 'n' e introducir IP del directorio (192.168.1.10), luego: ping -&gt; serve 2
+
+# Máquina 3 (Peer B sirviendo chunks de 3 KB)
+java -jar NanoFiles.jar carpeta_peerB
+# Responder 'n' e introducir IP del directorio (192.168.1.10), luego: ping -&gt; serve 3
+
+# Máquina 4 (Peer C cliente)
+java -jar NanoFiles.jar carpeta_peerC
+# ping -&gt; whohas &lt;subcadena&gt; -&gt; peerdl * &lt;hash_sub&gt; -&gt; quit
+</pre>
+
+<h3>Extracto real de las pruebas ejecutadas con <code>Directory.jar</code> y <code>NanoFiles.jar</code> (JDK --release 21, aserciones <code>-ea</code>)</h3>
+<pre>
+Subcadena buscada: "INFORME" | Ficheros coincidentes encontrados: 3
+ [1] Fichero: informe_redes.txt (61 B) | Hash: 09ed405d1528f158a4e637acbb9509b756e3e4ea
+     AVISO: Existe más de un fichero con este nombre y distinto hash.
+     Pares/Fuentes (2): Directorio @ localhost:6868, p1_2kb @ /127.0.0.1:10000
+ [2] Fichero: informe_final.txt (48 B) | Hash: 160ab222705d6d36af32fd73ba81f45ae666421f
+     Pares/Fuentes (1): p3_5kb @ /127.0.0.1:65080
+ [3] Fichero: informe_redes.txt (69 B) | Hash: 080e7903758252641f597fbbe166bca66f3c8f87
+     AVISO: Existe más de un fichero con este nombre y distinto hash.
+     Pares/Fuentes (1): p2_3kb @ /127.0.0.1:65081
+
+peerdl * b4c22c0a (15360 bytes entre 3 servidores: serve 2, serve 5, serve 3):
+  [-&gt;] Fragmento #0 [0..2047]     (2048 B) de /127.0.0.1:10000
+  [-&gt;] Fragmento #1 [2048..7167]  (5120 B) de /127.0.0.1:65080
+  [-&gt;] Fragmento #2 [7168..10239] (3072 B) de /127.0.0.1:65081
+  [-&gt;] Fragmento #3 [10240..12287](2048 B) de /127.0.0.1:10000
+  [-&gt;] Fragmento #4 [12288..15359](3072 B) de /127.0.0.1:65080
+ [V] ¡Verificación de integridad de hash OK! Checksum: b4c22c0a24bc81b855fa1c8002f073a59c575af1
+</pre>
+
+<h1>6. Capturas de Wireshark</h1>
+<div class="warn-box">
+  <strong>Espacio reservado para captura de Wireshark (requisito del enunciado):</strong><br>
+  Para completar este apartado antes de subir la entrega al Aula Virtual, inicia una captura en Wireshark sobre la interfaz de red activa (o <code>Loopback: lo</code> en pruebas locales) aplicando el filtro <code>udp.port == 6868</code> (y opcionalmente <code>tcp.port == 10000</code>). Ejecuta una secuencia <code>ping</code>, <code>serve N</code>, <code>peers</code> y <code>quit</code>, realiza una captura de pantalla mostrando el paquete UDP y su carga útil ASCII en formato <code>campo:valor</code>, e insértala aquí.
+</div>
+
+<h1>7. Conclusiones</h1>
+<p>
+El desarrollo completo de <em>nanoFiles</em> ha permitido consolidar el diseño de protocolos de aplicación tanto sobre canales no fiables (UDP con parada y espera, temporizadores y retransmisiones ante pérdida de datagramas) como sobre canales orientados a conexión (TCP con servidor multihilo concurrente y mensajería binaria multiformato). Asimismo, la incorporación de las ampliaciones obligatorias (<code>quit</code> con desregistro garantizado, <code>peerdl *</code> secuencial con resumen de transferencia, fragmentos variables con <code>serve N</code> y búsqueda global con <code>whohas</code> tolerante a colisiones de nombre) ha dotado al sistema de una funcionalidad P2P completa, verificable y preparada para su ejecución distribuida en entornos Linux con Java 21.
+</p>
+
+</body>
+</html>
